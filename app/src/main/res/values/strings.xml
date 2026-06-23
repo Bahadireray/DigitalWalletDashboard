@@ -1,27 +1,35 @@
 <resources>
     <string name="app_name">Digital Wallet Dashboard</string>
+
     <string name="wallet">Wallet</string>
     <string name="activity">Activity</string>
     <string name="profile">Profile</string>
+
     <string name="wallet_title">Digital Wallet</string>
     <string name="available_balance">Available balance</string>
     <string name="top_up">Top Up</string>
     <string name="linked_children">Linked children</string>
     <string name="recent_transactions">Recent transactions</string>
     <string name="retry">Retry</string>
+
     <string name="error_no_internet">Please check your internet connection.</string>
     <string name="error_server_with_code">Server error. Code: %1$d</string>
     <string name="error_unexpected">Something went wrong. Please try again.</string>
+    <string name="error_session_expired">Your session has expired. Please login again.</string>
+
     <string name="empty_dashboard_title">Your wallet is ready</string>
     <string name="empty_dashboard_body">Top up your wallet and link a child account to start tracking school payments.</string>
     <string name="empty_transactions_title">No transactions yet</string>
     <string name="empty_transactions_body">When you top up or make a school payment, it will appear here.</string>
+
     <string name="non_functional_tab_title">Not part of this case</string>
     <string name="non_functional_tab_body">Only the Wallet tab is implemented for the dashboard challenge.</string>
-    <string name="error_session_expired">Your session has expired. Please login again.</string>
+
     <string name="top_up_not_implemented">Top Up flow is outside the scope of this case study.</string>
-    <string name="state_loaded">Loaded</string>
-    <string name="state_empty">Empty</string>
-    <string name="state_error">Error</string>
-    <string name="debug_state_switcher">State switcher</string>
+
+    <string name="biometric_prompt_title">Login to your wallet</string>
+    <string name="biometric_prompt_subtitle">Confirm with a strong biometric credential</string>
+    <string name="biometric_prompt_negative_button">Cancel</string>
+    <string name="error_biometric_cipher_missing">Biometric authentication could not be completed securely.</string>
+    <string name="error_security_operation_failed">Security operation failed.</string>
 </resources>

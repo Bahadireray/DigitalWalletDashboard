@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.example.digitalwalletdashboard.R
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
@@ -36,9 +37,11 @@ class SecureAuthManager private constructor(context: Context) {
         private const val KEY_ALIAS = "digital_wallet_biometric_key"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val GCM_TAG_LENGTH_BITS = 128
+
         private const val FILE_NAME = "secure_auth_prefs"
         private const val PREF_CIPHER_TEXT = "credential_cipher_text"
         private const val PREF_IV = "credential_iv"
+
         private const val JSON_TOKEN = "token"
         private const val JSON_WALLET_PIN = "wallet_pin"
     }
@@ -60,7 +63,8 @@ class SecureAuthManager private constructor(context: Context) {
     }
 
     fun hasSavedCredentials(): Boolean {
-        return securePrefs.contains(PREF_CIPHER_TEXT) && securePrefs.contains(PREF_IV)
+        return securePrefs.contains(PREF_CIPHER_TEXT) &&
+                securePrefs.contains(PREF_IV)
     }
 
     fun saveUserCredentials(
@@ -81,7 +85,7 @@ class SecureAuthManager private constructor(context: Context) {
             completion(SecureSaveResult.KeyInvalidated)
             return
         } catch (exception: Exception) {
-            completion(SecureSaveResult.Error(exception.safeMessage()))
+            completion(SecureSaveResult.Error(securityOperationFailedMessage()))
             return
         }
 
@@ -89,8 +93,13 @@ class SecureAuthManager private constructor(context: Context) {
             activity = activity,
             onSucceeded = { result ->
                 val authenticatedCipher = result.cryptoObject?.cipher
+
                 if (authenticatedCipher == null) {
-                    completion(SecureSaveResult.Error("Missing authenticated cipher."))
+                    completion(
+                        SecureSaveResult.Error(
+                            appContext.getString(R.string.error_biometric_cipher_missing)
+                        )
+                    )
                     return@createPrompt
                 }
 
@@ -110,15 +119,22 @@ class SecureAuthManager private constructor(context: Context) {
                         .apply()
 
                     completion(SecureSaveResult.Success)
-                }.getOrElse { throwable ->
-                    completion(SecureSaveResult.Error(throwable.safeMessage()))
+                }.getOrElse {
+                    completion(SecureSaveResult.Error(securityOperationFailedMessage()))
                 }
             },
-            onCancelled = { completion(SecureSaveResult.Cancelled) },
-            onError = { message -> completion(SecureSaveResult.Error(message)) }
+            onCancelled = {
+                completion(SecureSaveResult.Cancelled)
+            },
+            onError = { message ->
+                completion(SecureSaveResult.Error(message))
+            }
         )
 
-        prompt.authenticate(createPromptInfo(), BiometricPrompt.CryptoObject(cipher))
+        prompt.authenticate(
+            createPromptInfo(),
+            BiometricPrompt.CryptoObject(cipher)
+        )
     }
 
     fun authenticateWithBiometrics(
@@ -137,17 +153,19 @@ class SecureAuthManager private constructor(context: Context) {
 
         val cipher = try {
             val iv = securePrefs.getString(PREF_IV, null)?.fromBase64()
+
             if (iv == null) {
                 completion(SecureAuthResult.NoSavedCredentials)
                 return
             }
+
             initDecryptCipher(iv)
         } catch (exception: KeyPermanentlyInvalidatedException) {
             clearStoredData()
             completion(SecureAuthResult.KeyInvalidated)
             return
         } catch (exception: Exception) {
-            completion(SecureAuthResult.Error(exception.safeMessage()))
+            completion(SecureAuthResult.Error(securityOperationFailedMessage()))
             return
         }
 
@@ -155,22 +173,32 @@ class SecureAuthManager private constructor(context: Context) {
             activity = activity,
             onSucceeded = { result ->
                 val authenticatedCipher = result.cryptoObject?.cipher
+
                 if (authenticatedCipher == null) {
-                    completion(SecureAuthResult.Error("Missing authenticated cipher."))
+                    completion(
+                        SecureAuthResult.Error(
+                            appContext.getString(R.string.error_biometric_cipher_missing)
+                        )
+                    )
                     return@createPrompt
                 }
 
                 runCatching {
-                    val cipherText = securePrefs.getString(PREF_CIPHER_TEXT, null)?.fromBase64()
+                    val cipherText = securePrefs
+                        .getString(PREF_CIPHER_TEXT, null)
+                        ?.fromBase64()
+
                     if (cipherText == null) {
                         completion(SecureAuthResult.NoSavedCredentials)
                         return@createPrompt
                     }
 
-                    val plainText = authenticatedCipher.doFinal(cipherText)
+                    val plainText = authenticatedCipher
+                        .doFinal(cipherText)
                         .toString(StandardCharsets.UTF_8)
 
                     val json = JSONObject(plainText)
+
                     completion(
                         SecureAuthResult.Success(
                             SecureCredentials(
@@ -179,15 +207,22 @@ class SecureAuthManager private constructor(context: Context) {
                             )
                         )
                     )
-                }.getOrElse { throwable ->
-                    completion(SecureAuthResult.Error(throwable.safeMessage()))
+                }.getOrElse {
+                    completion(SecureAuthResult.Error(securityOperationFailedMessage()))
                 }
             },
-            onCancelled = { completion(SecureAuthResult.Cancelled) },
-            onError = { message -> completion(SecureAuthResult.Error(message)) }
+            onCancelled = {
+                completion(SecureAuthResult.Cancelled)
+            },
+            onError = { message ->
+                completion(SecureAuthResult.Error(message))
+            }
         )
 
-        prompt.authenticate(createPromptInfo(), BiometricPrompt.CryptoObject(cipher))
+        prompt.authenticate(
+            createPromptInfo(),
+            BiometricPrompt.CryptoObject(cipher)
+        )
     }
 
     fun logout() {
@@ -195,10 +230,15 @@ class SecureAuthManager private constructor(context: Context) {
     }
 
     private fun clearStoredData() {
-        securePrefs.edit().clear().apply()
+        securePrefs.edit()
+            .remove(PREF_CIPHER_TEXT)
+            .remove(PREF_IV)
+            .apply()
+
         runCatching {
             val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE)
             keyStore.load(null)
+
             if (keyStore.containsAlias(KEY_ALIAS)) {
                 keyStore.deleteEntry(KEY_ALIAS)
             }
@@ -208,15 +248,18 @@ class SecureAuthManager private constructor(context: Context) {
     private fun canAuthenticateStrongBiometric(): Boolean {
         val result = BiometricManager.from(appContext)
             .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+
         return result == BiometricManager.BIOMETRIC_SUCCESS
     }
 
     private fun createPromptInfo(): BiometricPrompt.PromptInfo {
         return BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Login to your wallet")
-            .setSubtitle("Confirm with a strong biometric credential")
+            .setTitle(appContext.getString(R.string.biometric_prompt_title))
+            .setSubtitle(appContext.getString(R.string.biometric_prompt_subtitle))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-            .setNegativeButtonText("Cancel")
+            .setNegativeButtonText(
+                appContext.getString(R.string.biometric_prompt_negative_button)
+            )
             .setConfirmationRequired(true)
             .build()
     }
@@ -231,11 +274,16 @@ class SecureAuthManager private constructor(context: Context) {
             activity,
             ContextCompat.getMainExecutor(activity),
             object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                override fun onAuthenticationSucceeded(
+                    result: BiometricPrompt.AuthenticationResult
+                ) {
                     onSucceeded(result)
                 }
 
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                override fun onAuthenticationError(
+                    errorCode: Int,
+                    errString: CharSequence
+                ) {
                     if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
                         errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
                         errorCode == BiometricPrompt.ERROR_CANCELED
@@ -247,6 +295,8 @@ class SecureAuthManager private constructor(context: Context) {
                 }
 
                 override fun onAuthenticationFailed() {
+                    // The prompt remains visible. A failed attempt should not be
+                    // treated as success, logout, or a terminal error.
                 }
             }
         )
@@ -260,7 +310,11 @@ class SecureAuthManager private constructor(context: Context) {
 
     private fun initDecryptCipher(iv: ByteArray): Cipher {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            getOrCreateSecretKey(),
+            GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv)
+        )
         return cipher
     }
 
@@ -268,7 +322,9 @@ class SecureAuthManager private constructor(context: Context) {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE)
         keyStore.load(null)
 
-        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { key ->
+            return key
+        }
 
         val keyGenerator = KeyGenerator.getInstance(
             KeyProperties.KEY_ALGORITHM_AES,
@@ -299,9 +355,15 @@ class SecureAuthManager private constructor(context: Context) {
         return keyGenerator.generateKey()
     }
 
-    private fun ByteArray.toBase64(): String = Base64.encodeToString(this, Base64.NO_WRAP)
+    private fun securityOperationFailedMessage(): String {
+        return appContext.getString(R.string.error_security_operation_failed)
+    }
 
-    private fun String.fromBase64(): ByteArray = Base64.decode(this, Base64.NO_WRAP)
+    private fun ByteArray.toBase64(): String {
+        return Base64.encodeToString(this, Base64.NO_WRAP)
+    }
 
-    private fun Throwable.safeMessage(): String = message ?: "Security operation failed."
+    private fun String.fromBase64(): ByteArray {
+        return Base64.decode(this, Base64.NO_WRAP)
+    }
 }
